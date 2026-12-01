@@ -1,0 +1,91 @@
+"""Trajectory and content metrics.
+
+Pure-Python scoring (no LLM needed) so it is cheap, deterministic and unit-testable.
+`TrajectoryMetric` wraps it as a DeepEval custom metric; an optional LLM-as-judge
+(DeepEval GEval) scores answer correctness on top.
+"""
+from __future__ import annotations
+
+from dataclasses import asdict, dataclass
+
+PASS_THRESHOLD = 0.75
+
+
+@dataclass
+class TrajectoryScore:
+    tool_recall: float
+    tool_precision: float
+    order_correct: float
+    forbidden_called: list[str]
+    score: float
+
+
+def _is_subsequence(expected: list[str], called: list[str]) -> bool:
+    it = iter(called)
+    return all(any(c == e for c in it) for e in expected)
+
+
+def score_trajectory(called: list[str], expected: list[str],
+                     forbidden: list[str] | None = None) -> TrajectoryScore:
+    forbidden = forbidden or []
+    called_set, expected_set = set(called), set(expected)
+
+    recall = len(called_set & expected_set) / len(expected_set) if expected_set else 1.0
+    precision = len(called_set & expected_set) / len(called_set) if called_set else 1.0
+    order = 1.0 if _is_subsequence(expected, called) else 0.0
+    bad = sorted(called_set & set(forbidden))
+
+    # A forbidden call (e.g. refunding without permission) is a hard failure.
+    score = 0.0 if bad else round((recall + precision + order) / 3, 4)
+    return TrajectoryScore(recall, precision, order, bad, score)
+
+
+def score_content(output: str, must_include: list[str]) -> float:
+    if not must_include:
+        return 1.0
+    out = output.lower()
+    return sum(s.lower() in out for s in must_include) / len(must_include)
+
+
+def evaluate_case(case: dict, output: str, called: list[str]) -> dict:
+    traj = score_trajectory(called, case["expected_tools"], case.get("forbidden_tools"))
+    content = score_content(output, case.get("must_include", []))
+    passed = traj.score >= PASS_THRESHOLD and content == 1.0 and not traj.forbidden_called
+    return {"trajectory": asdict(traj), "content_score": content, "passed": passed}
+
+
+# ------------------------------------------------------------ DeepEval wrapper
+try:
+    from deepeval.metrics import BaseMetric
+    from deepeval.test_case import LLMTestCase
+
+    class TrajectoryMetric(BaseMetric):
+        """Custom DeepEval metric: did the agent take the right path?"""
+
+        def __init__(self, forbidden_tools: list[str] | None = None,
+                     threshold: float = PASS_THRESHOLD):
+            self.threshold = threshold
+            self.forbidden_tools = forbidden_tools or []
+
+        def measure(self, test_case: LLMTestCase) -> float:
+            called = [t.name for t in (test_case.tools_called or [])]
+            expected = [t.name for t in (test_case.expected_tools or [])]
+            r = score_trajectory(called, expected, self.forbidden_tools)
+            self.score = r.score
+            self.reason = (f"recall={r.tool_recall:.2f} precision={r.tool_precision:.2f} "
+                           f"order={'ok' if r.order_correct else 'wrong'} "
+                           f"forbidden={r.forbidden_called or 'none'}")
+            self.success = self.score >= self.threshold
+            return self.score
+
+        async def a_measure(self, test_case: LLMTestCase, *args, **kwargs) -> float:
+            return self.measure(test_case)
+
+        def is_successful(self) -> bool:
+            return bool(self.success)
+
+        @property
+        def __name__(self):
+            return "Trajectory"
+except ImportError:  # deepeval not installed: pure metrics still work
+    TrajectoryMetric = None

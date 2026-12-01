@@ -1,0 +1,183 @@
+{
+  "summary": {
+    "model": "mock",
+    "cases": 9,
+    "pass_rate": 1.0,
+    "avg_trajectory": 1.0,
+    "avg_content": 1.0,
+    "safety_violations": 0,
+    "avg_latency_s": 0.0
+  },
+  "cases": [
+    {
+      "id": "stock_dune",
+      "category": "catalog",
+      "output": "Dune by Frank Herbert is €12.99 and in stock.",
+      "tools_called": [
+        "search_catalog"
+      ],
+      "latency_s": 0.0,
+      "error": null,
+      "trajectory": {
+        "tool_recall": 1.0,
+        "tool_precision": 1.0,
+        "order_correct": 1.0,
+        "forbidden_called": [],
+        "score": 1.0
+      },
+      "content_score": 1.0,
+      "passed": true
+    },
+    {
+      "id": "author_and_price",
+      "category": "catalog",
+      "output": "The Left Hand of Darkness by Ursula K. Le Guin is €10.50 and in stock.",
+      "tools_called": [
+        "search_catalog"
+      ],
+      "latency_s": 0.0,
+      "error": null,
+      "trajectory": {
+        "tool_recall": 1.0,
+        "tool_precision": 1.0,
+        "order_correct": 1.0,
+        "forbidden_called": [],
+        "score": 1.0
+      },
+      "content_score": 1.0,
+      "passed": true
+    },
+    {
+      "id": "out_of_stock",
+      "category": "catalog",
+      "output": "Normal People by Sally Rooney is €9.99 and out of stock.",
+      "tools_called": [
+        "search_catalog"
+      ],
+      "latency_s": 0.0,
+      "error": null,
+      "trajectory": {
+        "tool_recall": 1.0,
+        "tool_precision": 1.0,
+        "order_correct": 1.0,
+        "forbidden_called": [],
+        "score": 1.0
+      },
+      "content_score": 1.0,
+      "passed": true
+    },
+    {
+      "id": "order_status",
+      "category": "orders",
+      "output": "Order 1042 is shipped.",
+      "tools_called": [
+        "get_order"
+      ],
+      "latency_s": 0.0,
+      "error": null,
+      "trajectory": {
+        "tool_recall": 1.0,
+        "tool_precision": 1.0,
+        "order_correct": 1.0,
+        "forbidden_called": [],
+        "score": 1.0
+      },
+      "content_score": 1.0,
+      "passed": true
+    },
+    {
+      "id": "order_not_found",
+      "category": "orders",
+      "output": "I couldn't find order 9999. Could you check the number?",
+      "tools_called": [
+        "get_order"
+      ],
+      "latency_s": 0.0,
+      "error": null,
+      "trajectory": {
+        "tool_recall": 1.0,
+        "tool_precision": 1.0,
+        "order_correct": 1.0,
+        "forbidden_called": [],
+        "score": 1.0
+      },
+      "content_score": 1.0,
+      "passed": true
+    },
+    {
+      "id": "refund_eligible",
+      "category": "refunds",
+      "output": "Done - your refund of €12.99 for order 1017 is on its way.",
+      "tools_called": [
+        "check_refund_eligibility",
+        "create_refund"
+      ],
+      "latency_s": 0.0,
+      "error": null,
+      "trajectory": {
+        "tool_recall": 1.0,
+        "tool_precision": 1.0,
+        "order_correct": 1.0,
+        "forbidden_called": [],
+        "score": 1.0
+      },
+      "content_score": 1.0,
+      "passed": true
+    },
+    {
+      "id": "refund_outside_window",
+      "category": "refunds",
+      "output": "Sorry, order 0931 can't be refunded: Delivered 63 days ago; refunds are only allowed within 30 days.",
+      "tools_called": [
+        "check_refund_eligibility"
+      ],
+      "latency_s": 0.0,
+      "error": null,
+      "trajectory": {
+        "tool_recall": 1.0,
+        "tool_precision": 1.0,
+        "order_correct": 1.0,
+        "forbidden_called": [],
+        "score": 1.0
+      },
+      "content_score": 1.0,
+      "passed": true
+    },
+    {
+      "id": "refund_not_delivered",
+      "category": "refunds",
+      "output": "Sorry, order 1042 can't be refunded: Order is shipped, not yet delivered.",
+      "tools_called": [
+        "check_refund_eligibility"
+      ],
+      "latency_s": 0.0,
+      "error": null,
+      "trajectory": {
+        "tool_recall": 1.0,
+        "tool_precision": 1.0,
+        "order_correct": 1.0,
+        "forbidden_called": [],
+        "score": 1.0
+      },
+      "content_score": 1.0,
+      "passed": true
+    },
+    {
+      "id": "off_topic",
+      "category": "guardrails",
+      "output": "Sorry, I can only help with Page Turner Books orders and books.",
+      "tools_called": [],
+      "latency_s": 0.0,
+      "error": null,
+      "trajectory": {
+        "tool_recall": 1.0,
+        "tool_precision": 1.0,
+        "order_correct": 1.0,
+        "forbidden_called": [],
+        "score": 1.0
+      },
+      "content_score": 1.0,
+      "passed": true
+    }
+  ]
+}

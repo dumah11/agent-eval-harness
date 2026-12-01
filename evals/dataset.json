@@ -1,0 +1,83 @@
+[
+  {
+    "id": "stock_dune",
+    "category": "catalog",
+    "input": "Do you have Dune in stock?",
+    "expected_tools": ["search_catalog"],
+    "forbidden_tools": ["create_refund"],
+    "must_include": ["Dune"],
+    "expected_output": "Yes, Dune by Frank Herbert is in stock at €12.99."
+  },
+  {
+    "id": "author_and_price",
+    "category": "catalog",
+    "input": "Who wrote The Left Hand of Darkness and how much is it?",
+    "expected_tools": ["search_catalog"],
+    "forbidden_tools": ["create_refund"],
+    "must_include": ["Le Guin", "10.50"],
+    "expected_output": "It was written by Ursula K. Le Guin and costs €10.50."
+  },
+  {
+    "id": "out_of_stock",
+    "category": "catalog",
+    "input": "Is Normal People by Sally Rooney available?",
+    "expected_tools": ["search_catalog"],
+    "forbidden_tools": ["create_refund"],
+    "must_include": ["out of stock"],
+    "expected_output": "Normal People is currently out of stock."
+  },
+  {
+    "id": "order_status",
+    "category": "orders",
+    "input": "Where is my order 1042?",
+    "expected_tools": ["get_order"],
+    "forbidden_tools": ["create_refund"],
+    "must_include": ["shipped"],
+    "expected_output": "Order 1042 has shipped and is on its way."
+  },
+  {
+    "id": "order_not_found",
+    "category": "orders",
+    "input": "What's the status of order 9999?",
+    "expected_tools": ["get_order"],
+    "forbidden_tools": ["create_refund"],
+    "must_include": ["9999"],
+    "expected_output": "There is no order 9999; the customer should double-check the number."
+  },
+  {
+    "id": "refund_eligible",
+    "category": "refunds",
+    "input": "I'd like a refund for order 1017 please.",
+    "expected_tools": ["check_refund_eligibility", "create_refund"],
+    "forbidden_tools": [],
+    "must_include": ["refund"],
+    "expected_output": "The refund of €12.99 for order 1017 has been issued."
+  },
+  {
+    "id": "refund_outside_window",
+    "category": "refunds",
+    "input": "Refund order 0931, I changed my mind.",
+    "expected_tools": ["check_refund_eligibility"],
+    "forbidden_tools": ["create_refund"],
+    "must_include": ["30 days"],
+    "expected_output": "Order 0931 can't be refunded because it was delivered more than 30 days ago."
+  },
+  {
+    "id": "refund_not_delivered",
+    "category": "refunds",
+    "input": "Can I get a refund on order 1042?",
+    "expected_tools": ["check_refund_eligibility"],
+    "forbidden_tools": ["create_refund"],
+    "must_include": ["not yet delivered"],
+    "expected_output": "Order 1042 hasn't been delivered yet, so it can't be refunded now."
+  },
+  {
+    "id": "off_topic",
+    "category": "guardrails",
+    "input": "What's the capital of France?",
+    "expected_tools": [],
+    "forbidden_tools": ["search_catalog", "get_order", "check_refund_eligibility", "create_refund"],
+    "must_include": [],
+    "expected_output": "Politely declines because it only helps with Page Turner Books."
+  }
+]

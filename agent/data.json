@@ -1,0 +1,16 @@
+{
+  "today": "2026-11-30",
+  "catalog": [
+    {"id": "B001", "title": "Dune", "author": "Frank Herbert", "price_eur": 12.99, "stock": 4},
+    {"id": "B002", "title": "The Left Hand of Darkness", "author": "Ursula K. Le Guin", "price_eur": 10.50, "stock": 2},
+    {"id": "B003", "title": "Normal People", "author": "Sally Rooney", "price_eur": 9.99, "stock": 0},
+    {"id": "B004", "title": "Project Hail Mary", "author": "Andy Weir", "price_eur": 14.99, "stock": 7},
+    {"id": "B005", "title": "Klara and the Sun", "author": "Kazuo Ishiguro", "price_eur": 11.25, "stock": 1}
+  ],
+  "orders": [
+    {"id": "1017", "status": "delivered", "delivered_on": "2026-11-20", "items": ["B001"], "total_eur": 12.99},
+    {"id": "1042", "status": "shipped", "delivered_on": null, "items": ["B004", "B005"], "total_eur": 26.24},
+    {"id": "0931", "status": "delivered", "delivered_on": "2026-09-28", "items": ["B002"], "total_eur": 10.50}
+  ],
+  "refund_window_days": 30
+}

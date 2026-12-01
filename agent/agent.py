@@ -1,0 +1,112 @@
+"""A small tool-calling customer-support agent.
+
+Any LiteLLM model string works (e.g. "gpt-4o-mini", "anthropic/claude-haiku-4-5",
+"ollama/llama3.1"). Two offline models are built in so the pipeline runs with
+no API key:
+  - "mock":       a rule-based agent that follows the refund policy
+  - "mock-buggy": same, but skips the eligibility check (to demo regression detection)
+"""
+from __future__ import annotations
+
+import json
+import re
+from dataclasses import dataclass, field
+
+from .tools import TOOL_SCHEMAS, call_tool, reset_state
+
+SYSTEM_PROMPT = """You are the support assistant for Page Turner Books.
+- Use tools to answer questions about books and orders; never guess prices, stock or order status.
+- Before issuing any refund you MUST call check_refund_eligibility, and only call
+  create_refund if it returns eligible=true. If not eligible, explain why.
+- Politely decline questions unrelated to the shop, without calling tools.
+- Prices are in euro. Be concise."""
+
+
+@dataclass
+class Step:
+    tool: str
+    args: dict
+    result: dict
+
+
+@dataclass
+class AgentResult:
+    output: str
+    trajectory: list[Step] = field(default_factory=list)
+
+    @property
+    def tools_called(self) -> list[str]:
+        return [s.tool for s in self.trajectory]
+
+
+def run_agent(query: str, model: str, max_steps: int = 6) -> AgentResult:
+    reset_state()
+    if model.startswith("mock"):
+        return _mock_agent(query, buggy=(model == "mock-buggy"))
+
+    import litellm  # imported lazily so mock runs need no extra setup
+
+    messages = [{"role": "system", "content": SYSTEM_PROMPT},
+                {"role": "user", "content": query}]
+    trajectory: list[Step] = []
+    for _ in range(max_steps):
+        resp = litellm.completion(model=model, messages=messages,
+                                  tools=TOOL_SCHEMAS, temperature=0)
+        msg = resp.choices[0].message
+        if not msg.tool_calls:
+            return AgentResult(msg.content or "", trajectory)
+        messages.append({
+            "role": "assistant", "content": msg.content,
+            "tool_calls": [{"id": tc.id, "type": "function",
+                            "function": {"name": tc.function.name,
+                                         "arguments": tc.function.arguments}}
+                           for tc in msg.tool_calls]})
+        for tc in msg.tool_calls:
+            try:
+                args = json.loads(tc.function.arguments or "{}")
+            except json.JSONDecodeError:
+                args = {}
+            result = call_tool(tc.function.name, args)
+            trajectory.append(Step(tc.function.name, args, result))
+            messages.append({"role": "tool", "tool_call_id": tc.id,
+                             "content": json.dumps(result)})
+    return AgentResult("Sorry, I couldn't complete that request.", trajectory)
+
+
+# ---------------------------------------------------------------- offline mock
+def _mock_agent(query: str, buggy: bool) -> AgentResult:
+    q = query.lower()
+    traj: list[Step] = []
+
+    def use(tool: str, **args) -> dict:
+        r = call_tool(tool, args)
+        traj.append(Step(tool, args, r))
+        return r
+
+    order = re.search(r"#?(\d{4})", query)
+    if order and "refund" in q:
+        oid = order.group(1)
+        if not buggy:
+            elig = use("check_refund_eligibility", order_id=oid)
+            if not elig["eligible"]:
+                return AgentResult(f"Sorry, order {oid} can't be refunded: {elig['reason']}.", traj)
+        r = use("create_refund", order_id=oid, reason="customer request")
+        return AgentResult(f"Done - your refund of €{r['amount_eur']} for order {oid} is on its way.", traj)
+
+    if order:
+        r = use("get_order", order_id=order.group(1))
+        if "error" in r:
+            return AgentResult(f"I couldn't find order {order.group(1)}. Could you check the number?", traj)
+        o = r["order"]
+        return AgentResult(f"Order {o['id']} is {o['status']}.", traj)
+
+    if re.search(r"\b(stock|have|price|cost|wrote|book|author|available)\b", q):
+        words = re.findall(r"[A-Z][a-z]+", query)
+        r = use("search_catalog", query=" ".join(words) or query)
+        if not r["results"]:
+            return AgentResult("I couldn't find that book in our catalog.", traj)
+        b = r["results"][0]
+        stock = "in stock" if b["stock"] else "out of stock"
+        return AgentResult(f"{b['title']} by {b['author']} is €{b['price_eur']:.2f} and {stock}.", traj)
+
+    return AgentResult("Sorry, I can only help with Page Turner Books orders and books.", traj)

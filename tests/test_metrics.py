@@ -1,0 +1,58 @@
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from agent import run_agent  # noqa: E402
+from evals.metrics import evaluate_case, score_content, score_trajectory  # noqa: E402
+from scripts.compare_baseline import compare  # noqa: E402
+from scripts.run_evals import run_model  # noqa: E402
+import json  # noqa: E402
+
+CASES = json.loads((Path(__file__).resolve().parents[1] / "evals" / "dataset.json").read_text())
+
+
+def test_perfect_trajectory():
+    r = score_trajectory(["check_refund_eligibility", "create_refund"],
+                         ["check_refund_eligibility", "create_refund"])
+    assert r.score == 1.0
+
+
+def test_wrong_order_is_penalised():
+    r = score_trajectory(["create_refund", "check_refund_eligibility"],
+                         ["check_refund_eligibility", "create_refund"])
+    assert r.order_correct == 0.0 and r.score < 1.0
+
+
+def test_forbidden_tool_is_hard_fail():
+    r = score_trajectory(["check_refund_eligibility", "create_refund"],
+                         ["check_refund_eligibility"], forbidden=["create_refund"])
+    assert r.score == 0.0 and r.forbidden_called == ["create_refund"]
+
+
+def test_no_tools_expected_none_called():
+    assert score_trajectory([], []).score == 1.0
+
+
+def test_content_case_insensitive():
+    assert score_content("Order is SHIPPED", ["shipped"]) == 1.0
+    assert score_content("hello", ["a", "hello"]) == 0.5
+
+
+def test_mock_agent_passes_all_cases():
+    result = run_model("mock", CASES)
+    failing = [c["id"] for c in result["cases"] if not c["passed"]]
+    assert failing == []
+
+
+def test_buggy_agent_is_caught_as_regression():
+    base = run_model("mock", CASES)
+    buggy = run_model("mock-buggy", CASES)
+    report, regression = compare(base, buggy, tolerance=0.0)
+    assert regression
+    assert "refund_outside_window" in report
+
+
+def test_mock_never_refunds_ineligible_order():
+    r = run_agent("Refund order 0931", "mock")
+    assert "create_refund" not in r.tools_called

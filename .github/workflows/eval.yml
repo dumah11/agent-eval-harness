@@ -1,0 +1,57 @@
+name: Agent evals
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    env:
+      # Set a repo variable EVAL_MODEL (e.g. gpt-4o-mini) and the matching API key secret
+      # to evaluate a real model. Defaults to the offline mock agent.
+      EVAL_MODEL: ${{ vars.EVAL_MODEL || 'mock' }}
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+
+      - name: Unit tests
+        run: pytest tests -q
+
+      - name: Run eval suite
+        run: python scripts/run_evals.py --models "$EVAL_MODEL"
+
+      - name: Compare against baseline
+        id: compare
+        run: |
+          NAME=$(echo "$EVAL_MODEL" | sed 's#/#__#g; s#:#_#g')
+          python scripts/compare_baseline.py "baselines/$NAME.json" "results/$NAME.json" \
+            --report eval_report.md || echo "regression=true" >> "$GITHUB_OUTPUT"
+
+      - name: Comment results on PR
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh pr comment ${{ github.event.pull_request.number }} --body-file eval_report.md
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: eval-results
+          path: results/
+
+      - name: Fail on regression
+        if: steps.compare.outputs.regression == 'true'
+        run: |
+          echo "::error::Agent eval regression detected - see the PR comment."
+          exit 1
