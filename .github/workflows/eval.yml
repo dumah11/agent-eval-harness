@@ -17,6 +17,8 @@ jobs:
       EVAL_MODEL: ${{ vars.EVAL_MODEL || 'mock' }}
       OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      DEEPEVAL_TELEMETRY_OPT_OUT: "YES"
+     
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
