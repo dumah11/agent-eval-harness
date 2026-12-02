@@ -30,18 +30,21 @@ jobs:
       - name: Unit tests
         run: pytest tests -q
 
+      # Run the evals even if unit tests failed, so the PR still gets a report.
       - name: Run eval suite
+        if: ${{ !cancelled() }}
         run: python scripts/run_evals.py --models "$EVAL_MODEL"
 
       - name: Compare against baseline
         id: compare
+        if: ${{ !cancelled() }}
         run: |
           NAME=$(echo "$EVAL_MODEL" | sed 's#/#__#g; s#:#_#g')
           python scripts/compare_baseline.py "baselines/$NAME.json" "results/$NAME.json" \
             --report eval_report.md || echo "regression=true" >> "$GITHUB_OUTPUT"
 
       - name: Comment results on PR
-        if: github.event_name == 'pull_request'
+        if: ${{ !cancelled() && github.event_name == 'pull_request' && hashFiles('eval_report.md') != '' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh pr comment ${{ github.event.pull_request.number }} --body-file eval_report.md
@@ -53,7 +56,7 @@ jobs:
           path: results/
 
       - name: Fail on regression
-        if: steps.compare.outputs.regression == 'true'
+        if: ${{ !cancelled() && steps.compare.outputs.regression == 'true' }}
         run: |
           echo "::error::Agent eval regression detected - see the PR comment."
           exit 1
