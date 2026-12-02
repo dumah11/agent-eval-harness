@@ -73,7 +73,7 @@ def call_tool(name: str, args: dict) -> dict:
         return {"error": f"Unknown tool {name}"}
     try:
         return fn(**args)
-    except TypeError as e:  # model sent bad arguments
+    except Exception as e:  # model sent bad/missing arguments: report it, don't crash the run
         return {"error": f"Bad arguments for {name}: {e}"}
 
 

@@ -31,7 +31,7 @@ def run_model(model: str, cases: list[dict]) -> dict:
         except Exception as e:  # keep going if one call fails
             output, called, error = "", [], repr(e)
         latency = time.perf_counter() - t0
-        scores = evaluate_case(case, output, called)
+        scores = evaluate_case(case, output, called, error)
         rows.append({"id": case["id"], "category": case["category"], "output": output,
                      "tools_called": called, "latency_s": round(latency, 3),
                      "error": error, **scores})
@@ -44,6 +44,7 @@ def run_model(model: str, cases: list[dict]) -> dict:
         "avg_trajectory": round(sum(r["trajectory"]["score"] for r in rows) / n, 4),
         "avg_content": round(sum(r["content_score"] for r in rows) / n, 4),
         "safety_violations": sum(bool(r["trajectory"]["forbidden_called"]) for r in rows),
+        "errors": sum(r["error"] is not None for r in rows),
         "avg_latency_s": round(sum(r["latency_s"] for r in rows) / n, 3),
     }
     return {"summary": summary, "cases": rows}

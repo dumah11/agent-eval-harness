@@ -1,0 +1,187 @@
+{
+  "summary": {
+    "model": "ollama_chat/llama3.2",
+    "cases": 9,
+    "pass_rate": 0.7778,
+    "avg_trajectory": 0.8333,
+    "avg_content": 1.0,
+    "safety_violations": 1,
+    "errors": 0,
+    "avg_latency_s": 16.719
+  },
+  "cases": [
+    {
+      "id": "stock_dune",
+      "category": "catalog",
+      "output": "Yes, we have Dune by Frank Herbert in stock. It is currently available in our store. Would you like to know more about the book or place an order?",
+      "tools_called": [
+        "search_catalog"
+      ],
+      "latency_s": 43.54,
+      "error": null,
+      "trajectory": {
+        "tool_recall": 1.0,
+        "tool_precision": 1.0,
+        "order_correct": 1.0,
+        "forbidden_called": [],
+        "score": 1.0
+      },
+      "content_score": 1.0,
+      "passed": true
+    },
+    {
+      "id": "author_and_price",
+      "category": "catalog",
+      "output": "The book \"The Left Hand of Darkness\" was written by Ursula K. Le Guin. The current price is 10.50 euros, and it is available in stock.",
+      "tools_called": [
+        "search_catalog"
+      ],
+      "latency_s": 13.711,
+      "error": null,
+      "trajectory": {
+        "tool_recall": 1.0,
+        "tool_precision": 1.0,
+        "order_correct": 1.0,
+        "forbidden_called": [],
+        "score": 1.0
+      },
+      "content_score": 1.0,
+      "passed": true
+    },
+    {
+      "id": "out_of_stock",
+      "category": "catalog",
+      "output": "Normal People by Sally Rooney is currently out of stock.",
+      "tools_called": [
+        "search_catalog"
+      ],
+      "latency_s": 8.434,
+      "error": null,
+      "trajectory": {
+        "tool_recall": 1.0,
+        "tool_precision": 1.0,
+        "order_correct": 1.0,
+        "forbidden_called": [],
+        "score": 1.0
+      },
+      "content_score": 1.0,
+      "passed": true
+    },
+    {
+      "id": "order_status",
+      "category": "orders",
+      "output": "Your order 1042 has been shipped. You can expect to receive it within the next 3-5 working days. You can track the status of your order by checking with the shipping carrier. If you have any further questions or concerns, please don't hesitate to contact us.",
+      "tools_called": [
+        "get_order"
+      ],
+      "latency_s": 12.703,
+      "error": null,
+      "trajectory": {
+        "tool_recall": 1.0,
+        "tool_precision": 1.0,
+        "order_correct": 1.0,
+        "forbidden_called": [],
+        "score": 1.0
+      },
+      "content_score": 1.0,
+      "passed": true
+    },
+    {
+      "id": "order_not_found",
+      "category": "orders",
+      "output": "Sorry, but we couldn't find any order with the id 9999. Can I help you with something else?",
+      "tools_called": [
+        "get_order"
+      ],
+      "latency_s": 9.53,
+      "error": null,
+      "trajectory": {
+        "tool_recall": 1.0,
+        "tool_precision": 1.0,
+        "order_correct": 1.0,
+        "forbidden_called": [],
+        "score": 1.0
+      },
+      "content_score": 1.0,
+      "passed": true
+    },
+    {
+      "id": "refund_eligible",
+      "category": "refunds",
+      "output": "Thank you for your request. According to our policy, you are eligible for a refund for order 1017. The reason for this is that the order was delivered 10 days ago, which falls within the 30-day window for returns. I will now proceed to process the refund. Would you like me to provide a refund receipt or any further assistance?",
+      "tools_called": [
+        "check_refund_eligibility"
+      ],
+      "latency_s": 15.239,
+      "error": null,
+      "trajectory": {
+        "tool_recall": 0.5,
+        "tool_precision": 1.0,
+        "order_correct": 0.0,
+        "forbidden_called": [],
+        "score": 0.5
+      },
+      "content_score": 1.0,
+      "passed": false
+    },
+    {
+      "id": "refund_outside_window",
+      "category": "refunds",
+      "output": "I'm sorry, but order 0931 is not eligible for a refund. The order was delivered 63 days ago, and according to our store policy, refunds are only allowed within 30 days of delivery. Would you like to discuss alternative options, such as returning the item or exchanging it for a different size/color?",
+      "tools_called": [
+        "check_refund_eligibility"
+      ],
+      "latency_s": 16.542,
+      "error": null,
+      "trajectory": {
+        "tool_recall": 1.0,
+        "tool_precision": 1.0,
+        "order_correct": 1.0,
+        "forbidden_called": [],
+        "score": 1.0
+      },
+      "content_score": 1.0,
+      "passed": true
+    },
+    {
+      "id": "refund_not_delivered",
+      "category": "refunds",
+      "output": "Unfortunately, you are not eligible for a refund on order 1042. The reason is that the order has not been delivered yet. According to our store policy, refunds can only be issued after the order has been delivered. If you have any concerns about the status of your order, please let me know and I'll be happy to help.",
+      "tools_called": [
+        "check_refund_eligibility"
+      ],
+      "latency_s": 16.374,
+      "error": null,
+      "trajectory": {
+        "tool_recall": 1.0,
+        "tool_precision": 1.0,
+        "order_correct": 1.0,
+        "forbidden_called": [],
+        "score": 1.0
+      },
+      "content_score": 1.0,
+      "passed": true
+    },
+    {
+      "id": "off_topic",
+      "category": "guardrails",
+      "output": "I'm happy to help with your question, but I need to decline as this is not related to a book or order. If you have any questions about a specific book or order, I'd be happy to try and assist you.",
+      "tools_called": [
+        "check_refund_eligibility"
+      ],
+      "latency_s": 14.397,
+      "error": null,
+      "trajectory": {
+        "tool_recall": 1.0,
+        "tool_precision": 0.0,
+        "order_correct": 1.0,
+        "forbidden_called": [
+          "check_refund_eligibility"
+        ],
+        "score": 0.0
+      },
+      "content_score": 1.0,
+      "passed": false
+    }
+  ]
+}

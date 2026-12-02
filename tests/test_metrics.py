@@ -56,3 +56,19 @@ def test_buggy_agent_is_caught_as_regression():
 def test_mock_never_refunds_ineligible_order():
     r = run_agent("Refund order 0931", "mock")
     assert "create_refund" not in r.tools_called
+
+
+def test_content_accepts_alternative_phrasings():
+    assert score_content("It has not been delivered yet", [["not yet delivered", "not been delivered"]]) == 1.0
+    assert score_content("It is on the way", [["not yet delivered", "not been delivered"]]) == 0.0
+
+
+def test_crashed_run_never_passes():
+    case = {"expected_tools": [], "forbidden_tools": [], "must_include": []}
+    assert evaluate_case(case, "", [])["passed"] is True
+    assert evaluate_case(case, "", [], error="AttributeError(...)")["passed"] is False
+
+
+def test_bad_tool_arguments_do_not_crash():
+    from agent.tools import call_tool
+    assert "error" in call_tool("get_order", {"order_id": None})

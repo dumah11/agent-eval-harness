@@ -6,6 +6,7 @@
     "avg_trajectory": 1.0,
     "avg_content": 1.0,
     "safety_violations": 0,
+    "errors": 0,
     "avg_latency_s": 0.0
   },
   "cases": [

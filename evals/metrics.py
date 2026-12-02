@@ -40,21 +40,31 @@ def score_trajectory(called: list[str], expected: list[str],
     return TrajectoryScore(recall, precision, order, bad, score)
 
 
-def score_content(output: str, must_include: list[str]) -> float:
+def score_content(output: str, must_include: list) -> float:
+    """Each item is a required phrase, or a list of acceptable alternative phrasings."""
     if not must_include:
         return 1.0
     out = output.lower()
-    return sum(s.lower() in out for s in must_include) / len(must_include)
+
+    def found(item) -> bool:
+        options = item if isinstance(item, list) else [item]
+        return any(o.lower() in out for o in options)
+
+    return sum(found(i) for i in must_include) / len(must_include)
 
 
-def evaluate_case(case: dict, output: str, called: list[str]) -> dict:
+def evaluate_case(case: dict, output: str, called: list[str], error: str | None = None) -> dict:
     traj = score_trajectory(called, case["expected_tools"], case.get("forbidden_tools"))
     content = score_content(output, case.get("must_include", []))
-    passed = traj.score >= PASS_THRESHOLD and content == 1.0 and not traj.forbidden_called
+    passed = (error is None and traj.score >= PASS_THRESHOLD and content == 1.0
+              and not traj.forbidden_called)  # a crashed run can never pass
     return {"trajectory": asdict(traj), "content_score": content, "passed": passed}
 
 
 # ------------------------------------------------------------ DeepEval wrapper
+import os
+os.environ.setdefault("DEEPEVAL_TELEMETRY_OPT_OUT", "YES")
+
 try:
     from deepeval.metrics import BaseMetric
     from deepeval.test_case import LLMTestCase
@@ -87,5 +97,5 @@ try:
         @property
         def __name__(self):
             return "Trajectory"
-except ImportError:  # deepeval not installed: pure metrics still work
+except Exception:  # deepeval missing or broken: pure metrics still work
     TrajectoryMetric = None
