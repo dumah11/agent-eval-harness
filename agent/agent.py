@@ -42,7 +42,7 @@ class AgentResult:
 def run_agent(query: str, model: str, max_steps: int = 6) -> AgentResult:
     reset_state()
     if model.startswith("mock"):
-        return _mock_agent(query, buggy=(model == "mock-buggy"))
+        return _mock_agent(query, buggy=True)
 
     import litellm  # imported lazily so mock runs need no extra setup
 
