@@ -4,3 +4,4 @@ __pycache__/
 results/
 eval_report.md
 .env
+CV_NOTES.md
