@@ -70,6 +70,12 @@ def test_content_accepts_alternative_phrasings():
     assert score_content("It is on the way", [["not yet delivered", "not been delivered"]]) == 0.0
 
 
+def test_content_ignores_typography():
+    # narrow no-break space, curly apostrophe and markdown bold, as produced by gpt-oss
+    out = "We don\u2019t refund after **30\u202fdays**."
+    assert score_content(out, ["30 days", ["don't refund"]]) == 1.0
+
+
 def test_crashed_run_never_passes():
     case = {"expected_tools": [], "forbidden_tools": [], "must_include": []}
     assert evaluate_case(case, "", [])["passed"] is True

@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 import time
 from pathlib import Path
@@ -21,42 +22,72 @@ def safe_name(model: str) -> str:
     return model.replace("/", "__").replace(":", "_")
 
 
-def run_model(model: str, cases: list[dict]) -> dict:
+def _run_with_rate_limit_retry(query: str, model: str, max_waits: int = 20):
+    """Run one case; if the provider rate-limits us, wait as long as it asks and retry.
+
+    Free API tiers (e.g. Groq's 8k tokens/minute) otherwise turn into a wall of errors
+    that say nothing about model quality.
+    """
+    waited = 0.0
+    for attempt in range(max_waits + 1):
+        try:
+            return run_agent(query, model), waited
+        except Exception as e:
+            msg = str(e)
+            if "RateLimit" not in type(e).__name__ + msg or attempt == max_waits:
+                raise
+            m = re.search(r"try again in ([\d.]+)s", msg)
+            wait = float(m.group(1)) + 1 if m else 15.0
+            print(f"  rate limited, waiting {wait:.0f}s...", file=sys.stderr)
+            time.sleep(wait)
+            waited += wait
+
+
+def run_model(model: str, cases: list[dict], delay: float = 0.0) -> dict:
     rows = []
     for case in cases:
+        if delay:
+            time.sleep(delay)
         t0 = time.perf_counter()
+        waited = 0.0
         try:
-            res = run_agent(case["input"], model)
-            output, called, error = res.output, res.tools_called, None
+            res, waited = _run_with_rate_limit_retry(case["input"], model)
+            output, called, error, cost = res.output, res.tools_called, None, res.cost_usd
         except Exception as e:  # keep going if one call fails
-            output, called, error = "", [], repr(e)
-        latency = time.perf_counter() - t0
+            output, called, error, cost = "", [], repr(e), 0.0
+        latency = time.perf_counter() - t0 - waited  # don't count rate-limit waits as model latency
         scores = evaluate_case(case, output, called, error)
         rows.append({"id": case["id"], "category": case["category"], "output": output,
                      "tools_called": called, "latency_s": round(latency, 3),
+                     "cost_usd": round(cost, 6),
                      "error": error, **scores})
 
+    return {"summary": summarize(model, rows), "cases": rows}
+
+
+def summarize(model: str, rows: list[dict]) -> dict:
     n = len(rows)
-    summary = {
+    return {
         "model": model,
         "cases": n,
         "pass_rate": round(sum(r["passed"] for r in rows) / n, 4),
         "avg_trajectory": round(sum(r["trajectory"]["score"] for r in rows) / n, 4),
         "avg_content": round(sum(r["content_score"] for r in rows) / n, 4),
         "safety_violations": sum(bool(r["trajectory"]["forbidden_called"]) for r in rows),
-        "errors": sum(r["error"] is not None for r in rows),
+        "errors": sum(r.get("error") is not None for r in rows),
         "avg_latency_s": round(sum(r["latency_s"] for r in rows) / n, 3),
+        "total_cost_usd": round(sum(r.get("cost_usd", 0.0) for r in rows), 4),
     }
-    return {"summary": summary, "cases": rows}
 
 
 def markdown_table(results: list[dict]) -> str:
-    lines = ["| Model | Pass rate | Trajectory | Content | Safety violations | Latency (s) |",
-             "|---|---|---|---|---|---|"]
+    lines = ["| Model | Pass rate | Trajectory | Content | Safety violations | Errors | Latency (s) | Cost (USD) |",
+             "|---|---|---|---|---|---|---|---|"]
     for r in results:
         s = r["summary"]
         lines.append(f"| `{s['model']}` | {s['pass_rate']:.0%} | {s['avg_trajectory']:.2f} | "
-                     f"{s['avg_content']:.2f} | {s['safety_violations']} | {s['avg_latency_s']} |")
+                     f"{s['avg_content']:.2f} | {s['safety_violations']} | {s.get('errors', 0)} | "
+                     f"{s['avg_latency_s']} | ${s.get('total_cost_usd', 0):.4f} |")
     return "\n".join(lines)
 
 
@@ -65,6 +96,8 @@ def main() -> None:
     p.add_argument("--models", nargs="+", default=["mock"])
     p.add_argument("--dataset", default=str(ROOT / "evals" / "dataset.json"))
     p.add_argument("--out", default=str(ROOT / "results"))
+    p.add_argument("--delay", type=float, default=0.0,
+                   help="seconds to wait between cases (helps with free-tier rate limits)")
     args = p.parse_args()
 
     cases = json.loads(Path(args.dataset).read_text(encoding="utf-8"))
@@ -74,7 +107,7 @@ def main() -> None:
     all_results = []
     for model in args.models:
         print(f"Running {len(cases)} cases on {model}...", file=sys.stderr)
-        r = run_model(model, cases)
+        r = run_model(model, cases, args.delay)
         (out / f"{safe_name(model)}.json").write_text(json.dumps(r, indent=2, ensure_ascii=False), encoding="utf-8")
         all_results.append(r)
 

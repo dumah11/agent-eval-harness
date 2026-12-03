@@ -33,6 +33,7 @@ class Step:
 class AgentResult:
     output: str
     trajectory: list[Step] = field(default_factory=list)
+    cost_usd: float = 0.0  # summed API cost of every model call in this run (0 for local models)
 
     @property
     def tools_called(self) -> list[str]:
@@ -45,16 +46,22 @@ def run_agent(query: str, model: str, max_steps: int = 6) -> AgentResult:
         return _mock_agent(query, buggy=(model == "mock-buggy"))
 
     import litellm  # imported lazily so mock runs need no extra setup
+    litellm.suppress_debug_info = True  # errors are recorded per case; skip LiteLLM's console spam
 
     messages = [{"role": "system", "content": SYSTEM_PROMPT},
                 {"role": "user", "content": query}]
     trajectory: list[Step] = []
+    cost = 0.0
     for _ in range(max_steps):
-        resp = litellm.completion(model=model, messages=messages,
-                                  tools=TOOL_SCHEMAS, temperature=0)
+        resp = litellm.completion(model=model, messages=messages, tools=TOOL_SCHEMAS,
+                                  temperature=0, num_retries=3)  # retries ride out rate limits
+        try:
+            cost += litellm.completion_cost(completion_response=resp) or 0.0
+        except Exception:  # model has no published price (e.g. local Ollama)
+            pass
         msg = resp.choices[0].message
         if not msg.tool_calls:
-            return AgentResult(msg.content or "", trajectory)
+            return AgentResult(msg.content or "", trajectory, cost)
         messages.append({
             "role": "assistant", "content": msg.content,
             "tool_calls": [{"id": tc.id, "type": "function",
@@ -70,7 +77,7 @@ def run_agent(query: str, model: str, max_steps: int = 6) -> AgentResult:
             trajectory.append(Step(tc.function.name, args, result))
             messages.append({"role": "tool", "tool_call_id": tc.id,
                              "content": json.dumps(result)})
-    return AgentResult("Sorry, I couldn't complete that request.", trajectory)
+    return AgentResult("Sorry, I couldn't complete that request.", trajectory, cost)
 
 
 # ---------------------------------------------------------------- offline mock

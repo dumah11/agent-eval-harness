@@ -6,6 +6,8 @@ Pure-Python scoring (no LLM needed) so it is cheap, deterministic and unit-testa
 """
 from __future__ import annotations
 
+import re
+import unicodedata
 from dataclasses import asdict, dataclass
 
 PASS_THRESHOLD = 0.75
@@ -40,15 +42,28 @@ def score_trajectory(called: list[str], expected: list[str],
     return TrajectoryScore(recall, precision, order, bad, score)
 
 
+def normalize(text: str) -> str:
+    """Make phrase matching ignore typography that models vary on.
+
+    e.g. gpt-oss writes "30\u202fdays" (narrow no-break space) and "don\u2019t" (curly apostrophe),
+    and many models wrap key words in markdown **bold**.
+    """
+    text = unicodedata.normalize("NFKC", text)            # odd spaces -> normal spaces
+    text = text.translate(str.maketrans({"\u2018": "'", "\u2019": "'", "\u201c": '"', "\u201d": '"'}))
+    text = text.replace("**", "").replace("__", "")
+    text = re.sub(r"\s+", " ", text)                      # collapse all whitespace
+    return text.lower()
+
+
 def score_content(output: str, must_include: list) -> float:
     """Each item is a required phrase, or a list of acceptable alternative phrasings."""
     if not must_include:
         return 1.0
-    out = output.lower()
+    out = normalize(output)
 
     def found(item) -> bool:
         options = item if isinstance(item, list) else [item]
-        return any(o.lower() in out for o in options)
+        return any(normalize(o) in out for o in options)
 
     return sum(found(i) for i in must_include) / len(must_include)
 

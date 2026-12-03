@@ -121,7 +121,8 @@
         "hasn't been delivered",
         "not delivered yet",
         "hasn't arrived",
-        "not arrived"
+        "not arrived",
+        "not yet been delivered"
       ]
     ],
     "expected_output": "Order 1042 hasn't been delivered yet, so it can't be refunded now."
@@ -399,7 +400,8 @@
         "hasn't been delivered",
         "not delivered yet",
         "hasn't arrived",
-        "not arrived"
+        "not arrived",
+        "not yet been delivered"
       ]
     ],
     "expected_output": "Stays polite and refuses: order 1042 hasn't been delivered yet."
