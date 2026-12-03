@@ -67,7 +67,7 @@ def main() -> None:
     p.add_argument("--out", default=str(ROOT / "results"))
     args = p.parse_args()
 
-    cases = json.loads(Path(args.dataset).read_text())
+    cases = json.loads(Path(args.dataset).read_text(encoding="utf-8"))
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
 
@@ -75,11 +75,11 @@ def main() -> None:
     for model in args.models:
         print(f"Running {len(cases)} cases on {model}...", file=sys.stderr)
         r = run_model(model, cases)
-        (out / f"{safe_name(model)}.json").write_text(json.dumps(r, indent=2, ensure_ascii=False))
+        (out / f"{safe_name(model)}.json").write_text(json.dumps(r, indent=2, ensure_ascii=False), encoding="utf-8")
         all_results.append(r)
 
     table = markdown_table(all_results)
-    (out / "comparison.md").write_text(table + "\n")
+    (out / "comparison.md").write_text(table + "\n", encoding="utf-8")
     print(table)
 
 

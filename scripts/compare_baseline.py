@@ -61,10 +61,10 @@ def main() -> None:
     p.add_argument("--tolerance", type=float, default=0.0)
     args = p.parse_args()
 
-    base = json.loads(Path(args.baseline).read_text())
-    new = json.loads(Path(args.current).read_text())
+    base = json.loads(Path(args.baseline).read_text(encoding="utf-8"))
+    new = json.loads(Path(args.current).read_text(encoding="utf-8"))
     report, regression = compare(base, new, args.tolerance)
-    Path(args.report).write_text(report)
+    Path(args.report).write_text(report, encoding="utf-8")
     print(report)
     sys.exit(1 if regression else 0)
 

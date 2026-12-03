@@ -17,7 +17,7 @@ from agent import run_agent  # noqa: E402
 from evals.metrics import TrajectoryMetric  # noqa: E402
 
 MODEL = os.getenv("AGENT_MODEL", "mock")
-CASES = json.loads((Path(__file__).parent / "dataset.json").read_text())
+CASES = json.loads((Path(__file__).parent / "dataset.json").read_text(encoding="utf-8"))
 
 
 def _metrics(case):

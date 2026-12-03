@@ -9,7 +9,7 @@ import json
 from datetime import date
 from pathlib import Path
 
-DATA = json.loads((Path(__file__).parent / "data.json").read_text())
+DATA = json.loads((Path(__file__).parent / "data.json").read_text(encoding="utf-8"))
 TODAY = date.fromisoformat(DATA["today"])
 
 # Refunds issued during a run. Reset per case so cases stay independent.
@@ -31,9 +31,11 @@ def search_catalog(query: str) -> dict:
 
 
 def get_order(order_id: str) -> dict:
+    titles = {b["id"]: b["title"] for b in DATA["catalog"]}
     for o in DATA["orders"]:
         if o["id"] == order_id.lstrip("#"):
-            return {"order": o}
+            # Include book titles so the agent can tell the customer what they bought.
+            return {"order": {**o, "item_titles": [titles.get(i, i) for i in o["items"]]}}
     return {"error": f"No order found with id {order_id}"}
 
 
