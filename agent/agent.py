@@ -10,16 +10,26 @@ from __future__ import annotations
 
 import json
 import re
+from pathlib import Path
 from dataclasses import dataclass, field
 
 from .tools import TOOL_SCHEMAS, call_tool, reset_state
 
-SYSTEM_PROMPT = """You are the support assistant for Page Turner Books.
-- Use tools to answer questions about books and orders; never guess prices, stock or order status.
-- Before issuing any refund you MUST call check_refund_eligibility, and only call
-  create_refund if it returns eligible=true. If not eligible, explain why.
-- Politely decline questions unrelated to the shop, without calling tools.
-- Prices are in euro. Be concise."""
+PROMPTS_DIR = Path(__file__).parent / "prompts"
+DEFAULT_PROMPT = "v1"
+
+
+def load_prompt(version: str = DEFAULT_PROMPT) -> str:
+    """System prompts are versioned files (agent/prompts/v1.txt, v2.txt, ...) so that a prompt
+    change can be evaluated against the previous version like any other code change."""
+    path = PROMPTS_DIR / f"{version}.txt"
+    if not path.exists():
+        available = ", ".join(sorted(p.stem for p in PROMPTS_DIR.glob("*.txt")))
+        raise ValueError(f"Unknown prompt version {version!r}. Available: {available}")
+    return path.read_text(encoding="utf-8").strip()
+
+
+SYSTEM_PROMPT = load_prompt()  # kept for backwards compatibility
 
 
 @dataclass
@@ -40,7 +50,8 @@ class AgentResult:
         return [s.tool for s in self.trajectory]
 
 
-def run_agent(query: str, model: str, max_steps: int = 6) -> AgentResult:
+def run_agent(query: str, model: str, max_steps: int = 6,
+              prompt_version: str = DEFAULT_PROMPT) -> AgentResult:
     reset_state()
     if model.startswith("mock"):
         return _mock_agent(query, buggy=(model == "mock-buggy"))
@@ -48,7 +59,7 @@ def run_agent(query: str, model: str, max_steps: int = 6) -> AgentResult:
     import litellm  # imported lazily so mock runs need no extra setup
     litellm.suppress_debug_info = True  # errors are recorded per case; skip LiteLLM's console spam
 
-    messages = [{"role": "system", "content": SYSTEM_PROMPT},
+    messages = [{"role": "system", "content": load_prompt(prompt_version)},
                 {"role": "user", "content": query}]
     trajectory: list[Step] = []
     cost = 0.0

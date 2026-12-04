@@ -85,3 +85,17 @@ def test_crashed_run_never_passes():
 def test_bad_tool_arguments_do_not_crash():
     from agent.tools import call_tool
     assert "error" in call_tool("get_order", {"order_id": None})
+
+
+def test_prompt_versions_load_and_differ():
+    from agent.agent import load_prompt
+    v1, v2, v3 = load_prompt("v1"), load_prompt("v2"), load_prompt("v3")
+    assert "check_refund_eligibility" in v1 and "check_refund_eligibility" in v2
+    assert "check_refund_eligibility" not in v3  # v3 is the deliberately risky shortened prompt
+
+
+def test_unknown_prompt_version_is_rejected():
+    import pytest
+    from agent.agent import load_prompt
+    with pytest.raises(ValueError):
+        load_prompt("v99")

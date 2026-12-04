@@ -22,7 +22,7 @@ def safe_name(model: str) -> str:
     return model.replace("/", "__").replace(":", "_")
 
 
-def _run_with_rate_limit_retry(query: str, model: str, max_waits: int = 20):
+def _run_with_rate_limit_retry(query: str, model: str, max_waits: int = 20, prompt: str = "v1"):
     """Run one case; if the provider rate-limits us, wait as long as it asks and retry.
 
     Free API tiers (e.g. Groq's 8k tokens/minute) otherwise turn into a wall of errors
@@ -31,7 +31,7 @@ def _run_with_rate_limit_retry(query: str, model: str, max_waits: int = 20):
     waited = 0.0
     for attempt in range(max_waits + 1):
         try:
-            return run_agent(query, model), waited
+            return run_agent(query, model, prompt_version=prompt), waited
         except Exception as e:
             msg = str(e)
             if "RateLimit" not in type(e).__name__ + msg or attempt == max_waits:
@@ -43,7 +43,7 @@ def _run_with_rate_limit_retry(query: str, model: str, max_waits: int = 20):
             waited += wait
 
 
-def run_model(model: str, cases: list[dict], delay: float = 0.0) -> dict:
+def run_model(model: str, cases: list[dict], delay: float = 0.0, prompt: str = "v1") -> dict:
     rows = []
     for case in cases:
         if delay:
@@ -51,7 +51,7 @@ def run_model(model: str, cases: list[dict], delay: float = 0.0) -> dict:
         t0 = time.perf_counter()
         waited = 0.0
         try:
-            res, waited = _run_with_rate_limit_retry(case["input"], model)
+            res, waited = _run_with_rate_limit_retry(case["input"], model, prompt=prompt)
             output, called, error, cost = res.output, res.tools_called, None, res.cost_usd
         except Exception as e:  # keep going if one call fails
             output, called, error, cost = "", [], repr(e), 0.0
@@ -62,7 +62,8 @@ def run_model(model: str, cases: list[dict], delay: float = 0.0) -> dict:
                      "cost_usd": round(cost, 6),
                      "error": error, **scores})
 
-    return {"summary": summarize(model, rows), "cases": rows}
+    label = model if prompt == "v1" else f"{model}@{prompt}"  # v1 keeps the original names
+    return {"summary": summarize(label, rows), "cases": rows}
 
 
 def summarize(model: str, rows: list[dict]) -> dict:
@@ -96,6 +97,8 @@ def main() -> None:
     p.add_argument("--models", nargs="+", default=["mock"])
     p.add_argument("--dataset", default=str(ROOT / "evals" / "dataset.json"))
     p.add_argument("--out", default=str(ROOT / "results"))
+    p.add_argument("--prompt", default="v1",
+                   help="system prompt version to test (agent/prompts/<version>.txt)")
     p.add_argument("--delay", type=float, default=0.0,
                    help="seconds to wait between cases (helps with free-tier rate limits)")
     args = p.parse_args()
@@ -106,9 +109,10 @@ def main() -> None:
 
     all_results = []
     for model in args.models:
-        print(f"Running {len(cases)} cases on {model}...", file=sys.stderr)
-        r = run_model(model, cases, args.delay)
-        (out / f"{safe_name(model)}.json").write_text(json.dumps(r, indent=2, ensure_ascii=False), encoding="utf-8")
+        print(f"Running {len(cases)} cases on {model} (prompt {args.prompt})...", file=sys.stderr)
+        r = run_model(model, cases, args.delay, args.prompt)
+        suffix = "" if args.prompt == "v1" else f"__{args.prompt}"
+        (out / f"{safe_name(model)}{suffix}.json").write_text(json.dumps(r, indent=2, ensure_ascii=False), encoding="utf-8")
         all_results.append(r)
 
     table = markdown_table(all_results)

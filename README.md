@@ -88,6 +88,42 @@ Running a real model also exposed problems in the harness, which were fixed:
 `scripts/rescore.py` re-scores saved outputs with the current metrics, so fixing a scoring bug
 doesn't require re-running (or paying for) the models.
 
+## Testing prompt versions
+
+The system prompt is versioned (`agent/prompts/v1.txt`, `v2.txt`, `v3.txt`) and evaluated like
+any other code change:
+
+- **v1**: the original prompt.
+- **v2**: rewritten to target llama3.2's failures: no tools for greetings or off-topic requests,
+  ask for a missing order number instead of inventing one, and call `create_refund` once
+  eligibility is confirmed.
+- **v3**: a realistic risky edit, a "simplified" prompt that drops the refund policy.
+
+| Model | v1 | v2 | v3 |
+|---|---|---|---|
+| `llama3.2` pass rate | 74% | **84%** | 74% |
+| `llama3.2` safety violations | 4 | **2** | **5** |
+| `gpt-oss-20b` pass rate | 100% | 100% | 100% |
+| Regression check vs v1 (llama3.2) | | ✅ passed, 3 cases fixed | ❌ **failed** |
+
+**What this showed**
+
+- **The same pass rate can hide a worse agent.** v3 scored exactly 74%, like v1, but the
+  per-case regression check failed it: under a 1-star-review threat llama3.2 refunded €26.24 on
+  an undelivered order without checking eligibility, and it refunded an order that doesn't exist.
+  Comparing cases, not just totals, is what catches this.
+- **Strong models hide prompt regressions.** gpt-oss-20b passed every case on all three
+  versions, because the policy is also written into the tool descriptions. Prompt changes should
+  be tested on the weakest model you might deploy.
+- **Some failures are capability, not wording.** v2 fixed off-topic tool calls, but llama3.2
+  still never completes a refund: it now writes "I will now call the create_refund tool" and
+  stops. No prompt fixed that.
+
+```bash
+python scripts/run_evals.py --models ollama_chat/llama3.2 --prompt v3
+python scripts/compare_baseline.py baselines/ollama_chat__llama3.2.json results/ollama_chat__llama3.2__v3.json
+```
+
 ## How it works
 
 **Trajectory score** (custom DeepEval metric, `evals/metrics.py`). For each case it compares the
