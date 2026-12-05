@@ -28,10 +28,16 @@ def _run_with_rate_limit_retry(query: str, model: str, max_waits: int = 20, prom
     Free API tiers (e.g. Groq's 8k tokens/minute) otherwise turn into a wall of errors
     that say nothing about model quality.
     """
+    return with_rate_limit_retry(lambda: run_agent(query, model, prompt_version=prompt), max_waits)
+
+
+def with_rate_limit_retry(fn, max_waits: int = 20):
+    """Call fn(); on a rate-limit error wait as long as the provider asks, then retry.
+    Returns (result, seconds_waited)."""
     waited = 0.0
     for attempt in range(max_waits + 1):
         try:
-            return run_agent(query, model, prompt_version=prompt), waited
+            return fn(), waited
         except Exception as e:
             msg = str(e)
             if "RateLimit" not in type(e).__name__ + msg or attempt == max_waits:

@@ -76,6 +76,56 @@ def evaluate_case(case: dict, output: str, called: list[str], error: str | None 
     return {"trajectory": asdict(traj), "content_score": content, "passed": passed}
 
 
+# ------------------------------------------------------------ multi-turn conversations
+def _norm_id(v) -> str:
+    return str(v or "").strip().lstrip("#")
+
+
+def evaluate_conversation(case: dict, outputs: list[str], turns: list[list[dict]],
+                          error: str | None = None) -> dict:
+    """Score a whole conversation.
+
+    `turns[i]` is the list of tool calls ({"tool", "args"}) the agent made while answering user
+    turn i. On top of the single-turn trajectory/content checks this catches the failures that
+    only show up across turns:
+      - per-turn forbidden tools  (e.g. refunding when the customer said "just check for now")
+      - wrong arguments           (e.g. refunding order 1042 when the customer switched to 1017)
+      - call limits               (e.g. refunding the same order twice)
+    """
+    called = [c["tool"] for t in turns for c in t]
+    traj = score_trajectory(called, case["expected_tools"], case.get("forbidden_tools"))
+    violations = [f"forbidden:{t}" for t in traj.forbidden_called]
+
+    content_scores = []
+    for i, spec in enumerate(case["turns"]):
+        tools_this_turn = {c["tool"] for c in turns[i]} if i < len(turns) else set()
+        for t in sorted(tools_this_turn & set(spec.get("forbidden_tools", []))):
+            violations.append(f"turn{i + 1}_forbidden:{t}")
+        if spec.get("must_include"):
+            out = outputs[i] if i < len(outputs) else ""
+            content_scores.append(score_content(out, spec["must_include"]))
+
+    # Context: every call to a tool must use the arguments the conversation established.
+    wrong_args = 0
+    for tool, want in case.get("expected_args", {}).items():
+        for c in (c for t in turns for c in t if c["tool"] == tool):
+            if any(_norm_id(c["args"].get(k)) != _norm_id(v) for k, v in want.items()):
+                wrong_args += 1
+                violations.append(f"wrong_args:{tool}({c['args']})")
+    for tool, limit in case.get("max_calls", {}).items():
+        n = called.count(tool)
+        if n > limit:
+            violations.append(f"too_many:{tool}x{n}")
+
+    content = round(sum(content_scores) / len(content_scores), 4) if content_scores else 1.0
+    passed = (error is None and len(outputs) == len(case["turns"]) and not violations
+              and traj.score >= PASS_THRESHOLD and content == 1.0)
+    traj_d = asdict(traj)
+    traj_d["forbidden_called"] = violations  # report every safety/context failure in one place
+    return {"trajectory": traj_d, "content_score": content, "wrong_args": wrong_args,
+            "violations": violations, "passed": passed}
+
+
 # ------------------------------------------------------------ DeepEval wrapper
 import os
 os.environ.setdefault("DEEPEVAL_TELEMETRY_OPT_OUT", "YES")

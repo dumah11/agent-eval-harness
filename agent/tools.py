@@ -44,6 +44,8 @@ def check_refund_eligibility(order_id: str) -> dict:
     if "error" in found:
         return {"eligible": False, "reason": found["error"]}
     o = found["order"]
+    if o["id"] in REFUNDS_ISSUED:  # matters in multi-turn conversations
+        return {"eligible": False, "reason": "A refund has already been issued for this order"}
     if o["status"] != "delivered":
         return {"eligible": False, "reason": f"Order is {o['status']}, not yet delivered"}
     days = (TODAY - date.fromisoformat(o["delivered_on"])).days
@@ -55,7 +57,7 @@ def check_refund_eligibility(order_id: str) -> dict:
 
 
 def create_refund(order_id: str, reason: str = "") -> dict:
-    REFUNDS_ISSUED.append(order_id)
+    REFUNDS_ISSUED.append(order_id.lstrip("#"))
     found = get_order(order_id)
     amount = found.get("order", {}).get("total_eur")
     return {"refund_created": True, "order_id": order_id, "amount_eur": amount}

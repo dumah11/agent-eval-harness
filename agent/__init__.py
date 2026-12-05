@@ -1,3 +1,3 @@
-from .agent import AgentResult, Step, run_agent
+from .agent import AgentResult, ConversationResult, Step, run_agent, run_conversation
 
-__all__ = ["AgentResult", "Step", "run_agent"]
+__all__ = ["AgentResult", "ConversationResult", "Step", "run_agent", "run_conversation"]

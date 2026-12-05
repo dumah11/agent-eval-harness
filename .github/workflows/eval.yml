@@ -33,7 +33,9 @@ jobs:
       # Run the evals even if unit tests failed, so the PR still gets a report.
       - name: Run eval suite
         if: ${{ !cancelled() }}
-        run: python scripts/run_evals.py --models "$EVAL_MODEL"
+        run: |
+          python scripts/run_evals.py --models "$EVAL_MODEL"
+          python scripts/run_conversations.py --models "$EVAL_MODEL"
 
       - name: Compare against baseline
         id: compare
@@ -42,6 +44,12 @@ jobs:
           NAME=$(echo "$EVAL_MODEL" | sed 's#/#__#g; s#:#_#g')
           python scripts/compare_baseline.py "baselines/$NAME.json" "results/$NAME.json" \
             --report eval_report.md || echo "regression=true" >> "$GITHUB_OUTPUT"
+          if [ -f "baselines/conversations/$NAME.json" ]; then
+            python scripts/compare_baseline.py "baselines/conversations/$NAME.json" \
+              "results/conversations/$NAME.json" --report conv_report.md \
+              || echo "regression=true" >> "$GITHUB_OUTPUT"
+            { echo; echo "### Multi-turn conversations"; cat conv_report.md; } >> eval_report.md
+          fi
 
       - name: Comment results on PR
         if: ${{ !cancelled() && github.event_name == 'pull_request' && hashFiles('eval_report.md') != '' }}

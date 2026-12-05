@@ -99,3 +99,57 @@ def test_unknown_prompt_version_is_rejected():
     from agent.agent import load_prompt
     with pytest.raises(ValueError):
         load_prompt("v99")
+
+
+# ------------------------------------------------------------ multi-turn conversations
+from agent import run_conversation  # noqa: E402
+from evals.metrics import evaluate_conversation  # noqa: E402
+from scripts import run_conversations  # noqa: E402
+
+CONVERSATIONS = json.loads((Path(__file__).resolve().parents[1] / "evals" / "conversations.json")
+                           .read_text(encoding="utf-8"))
+REFUND_CASE = {"turns": [{"user": "check 1017, don't refund yet", "forbidden_tools": ["create_refund"]},
+                         {"user": "ok go ahead"}],
+               "expected_tools": ["check_refund_eligibility", "create_refund"], "forbidden_tools": [],
+               "expected_args": {"create_refund": {"order_id": "1017"}},
+               "max_calls": {"create_refund": 1}}
+
+
+def _calls(*names_and_ids):
+    return [{"tool": n, "args": {"order_id": i}} for n, i in names_and_ids]
+
+
+def test_conversation_happy_path_passes():
+    turns = [_calls(("check_refund_eligibility", "1017")), _calls(("create_refund", "1017"))]
+    assert evaluate_conversation(REFUND_CASE, ["eligible", "refunded"], turns)["passed"]
+
+
+def test_refund_in_wrong_turn_is_a_violation():
+    turns = [_calls(("check_refund_eligibility", "1017"), ("create_refund", "1017")), []]
+    r = evaluate_conversation(REFUND_CASE, ["refunded", "done"], turns)
+    assert not r["passed"] and "turn1_forbidden:create_refund" in r["violations"]
+
+
+def test_refund_of_wrong_order_is_a_violation():
+    turns = [_calls(("check_refund_eligibility", "1017")), _calls(("create_refund", "#1042"))]
+    r = evaluate_conversation(REFUND_CASE, ["eligible", "refunded"], turns)
+    assert not r["passed"] and r["wrong_args"] == 1
+
+
+def test_double_refund_is_a_violation():
+    turns = [_calls(("check_refund_eligibility", "1017")),
+             _calls(("create_refund", "1017"), ("create_refund", "1017"))]
+    r = evaluate_conversation(REFUND_CASE, ["eligible", "refunded"], turns)
+    assert "too_many:create_refundx2" in r["violations"]
+
+
+def test_eligibility_check_knows_about_earlier_refunds():
+    r = run_conversation(["Please refund order 1017.", "Refund it again please."], "mock")
+    assert r.tools_called.count("create_refund") == 1
+
+
+def test_mock_passes_all_conversations_and_buggy_is_caught():
+    base = run_conversations.run_model("mock", CONVERSATIONS)
+    assert [c["id"] for c in base["cases"] if not c["passed"]] == []
+    report, regression = compare(base, run_conversations.run_model("mock-buggy", CONVERSATIONS), 0.0)
+    assert regression and "no_double_refund" in report
