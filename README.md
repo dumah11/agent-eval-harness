@@ -226,6 +226,19 @@ docker build -t agent-evals .
 docker run --rm agent-evals --models mock
 ```
 
+Kubernetes (Docker Desktop with Kubernetes enabled): the suite runs as an Indexed Job, one pod
+per model in parallel. Each pod runs the single-turn and multi-turn evals and compares them with
+the baseline; a regression fails that pod, so the Job shows which model regressed.
+
+```bash
+docker build -t agent-evals:local .
+kubectl apply -f k8s/configmap.yaml -f k8s/job.yaml
+kubectl get pods -l job-name=agent-evals        # mock: Completed, mock-buggy: Error
+kubectl logs -l job-name=agent-evals --prefix   # both regression reports
+# real models: edit MODELS in k8s/configmap.yaml, and for Groq:
+kubectl create secret generic agent-eval-keys --from-literal=GROQ_API_KEY=...
+```
+
 `mock` and `mock-buggy` are offline agents. `mock-buggy` skips the eligibility check on purpose,
 which demonstrates the regression gate without spending API credit.
 
@@ -240,6 +253,7 @@ scripts/      run_evals.py (multi-model runner), run_conversations.py (multi-tur
 baselines/    committed results that pull requests are compared against
 tests/        unit tests for the metrics, tools and regression logic
 .github/      CI workflow
+k8s/          Kubernetes Job (one pod per model) and its config
 ```
 
 ## Limitations and next steps

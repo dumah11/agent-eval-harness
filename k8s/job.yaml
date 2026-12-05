@@ -1,0 +1,40 @@
+# Runs the eval suite as a Kubernetes Indexed Job: one pod per model, in parallel.
+# A pod fails if its model regresses against the baseline, so the Job reports which one.
+#
+#   docker build -t agent-evals:local .
+#   kubectl apply -f k8s/configmap.yaml -f k8s/job.yaml
+#   kubectl get pods -l job-name=agent-evals
+#   kubectl logs -l job-name=agent-evals --prefix
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: agent-evals
+spec:
+  completionMode: Indexed
+  completions: 2          # = number of models in MODELS
+  parallelism: 2
+  backoffLimit: 0         # a regression is a result, not a flaky failure: don't retry
+  ttlSecondsAfterFinished: 3600
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: eval
+          image: agent-evals:local
+          imagePullPolicy: IfNotPresent   # use the image built locally, don't pull
+          command: ["sh", "k8s/run_eval.sh"]
+          envFrom:
+            - configMapRef:
+                name: agent-eval-config
+          env:
+            - name: DEEPEVAL_TELEMETRY_OPT_OUT
+              value: "YES"
+            - name: GROQ_API_KEY        # optional: only needed for groq/... models
+              valueFrom:
+                secretKeyRef:
+                  name: agent-eval-keys
+                  key: GROQ_API_KEY
+                  optional: true
+          resources:
+            requests: {cpu: "250m", memory: "256Mi"}
+            limits: {cpu: "1", memory: "1Gi"}

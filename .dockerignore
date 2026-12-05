@@ -1,0 +1,9 @@
+.git
+.github
+.env
+results
+__pycache__
+.pytest_cache
+CV_NOTES.md
+eval_report.md
+*.md.new

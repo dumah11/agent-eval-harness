@@ -1,0 +1,14 @@
+# Which models to evaluate. One pod per model (see completions in job.yaml).
+# BASELINE: compare every model against this approved run (e.g. "mock"), so a candidate
+# agent such as mock-buggy is judged against the version currently in production.
+# Leave BASELINE empty to compare each model against its own committed baseline.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: agent-eval-config
+data:
+  MODELS: "mock mock-buggy"
+  BASELINE: "mock"
+  DELAY: "0"
+  # Ollama running on your machine, reachable from Docker Desktop's Kubernetes:
+  OLLAMA_API_BASE: "http://host.docker.internal:11434"
